@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Polynomdivision – Steg för steg</title>
+<style>
+  :root {
+    --bg: #0a0a14;
+    --surface: #11111f;
+    --surface2: #181830;
+    --border: #2a2a50;
+    --pink: #ff3ea5;
+    --cyan: #00e5ff;
+    --yellow: #ffe066;
+    --green: #39ff9a;
+    --purple: #b47aff;
+    --text: #e0e0f0;
+    --muted: #7070a0;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem 1rem 4rem;
+  }
+
+  h1 {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--cyan);
+    text-align: center;
+    margin-bottom: 0.4rem;
+    letter-spacing: 0.02em;
+  }
+  .subtitle {
+    color: var(--muted);
+    font-size: 0.95rem;
+    text-align: center;
+    margin-bottom: 2rem;
+  }
+
+  /* Progress bar */
+  .progress-wrap {
+    width: 100%;
+    max-width: 720px;
+    margin-bottom: 1.5rem;
+  }
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-bottom: 0.4rem;
+  }
+  .progress-bar-bg {
+    height: 6px;
+    background: var(--surface2);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--pink), var(--cyan));
+    border-radius: 99px;
+    transition: width 0.5s cubic-bezier(.4,0,.2,1);
+  }
+
+  /* Quotient tracker */
+  .quotient-tracker {
+    width: 100%;
+    max-width: 720px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1rem 1.4rem;
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .qt-label {
+    font-size: 0.8rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+  .qt-terms {
+    display: flex;
+    gap: 0.3rem;
+    flex-wrap: wrap;
+    align-items: center;
+    font-size: 1.3rem;
+    min-height: 2rem;
+  }
+  .qt-term {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    animation: popIn 0.4s cubic-bezier(.34,1.56,.64,1) forwards;
+  }
+  .qt-term .chip {
+    background: var(--pink);
+    color: #fff;
+    border-radius: 8px;
+    padding: 0.15rem 0.5rem;
+    font-weight: 700;
+    font-size: 1.1rem;
+  }
+  .qt-term .plus {
+    color: var(--muted);
+    margin: 0 0.1rem;
+  }
+  .qt-placeholder {
+    color: var(--muted);
+    font-size: 1rem;
+    font-style: italic;
+  }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.5) translateY(8px); }
+    to   { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  /* Division layout */
+  .division-display {
+    width: 100%;
+    max-width: 720px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.4rem 1.6rem;
+    margin-bottom: 1.5rem;
+    font-size: 1.15rem;
+    font-family: 'Courier New', monospace;
+  }
+  .division-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.3rem;
+    transition: opacity 0.3s;
+  }
+  .division-row.dim { opacity: 0.3; }
+  .division-row.highlight { opacity: 1; }
+  .division-sep {
+    border: none;
+    border-top: 2px solid var(--border);
+    margin: 0.5rem 0;
+  }
+  .active-row {
+    background: rgba(0,229,255,0.07);
+    border-radius: 8px;
+    padding: 0.2rem 0.5rem;
+    border-left: 3px solid var(--cyan);
+  }
+  .term-x3  { color: var(--purple); font-weight: 700; }
+  .term-x2  { color: var(--cyan);   font-weight: 700; }
+  .term-x1  { color: var(--yellow); font-weight: 700; }
+  .term-c   { color: var(--green);  font-weight: 700; }
+  .term-new { color: var(--pink);   font-weight: 700; }
+  .op       { color: var(--muted); margin: 0 0.15rem; }
+
+  /* Step card */
+  .step-card {
+    width: 100%;
+    max-width: 720px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+    animation: slideUp 0.35s ease forwards;
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .step-header {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.9rem 1.4rem;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+  }
+  .step-num {
+    width: 2rem; height: 2rem;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--pink), var(--purple));
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 0.95rem; flex-shrink: 0;
+  }
+  .step-title { font-weight: 700; font-size: 1.05rem; }
+
+  .step-body { padding: 1.2rem 1.4rem; line-height: 1.7; }
+  .step-body p { margin-bottom: 0.7rem; color: #c0c0d8; }
+  .step-body p:last-child { margin-bottom: 0; }
+
+  .math-block {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.8rem 1.2rem;
+    margin: 0.8rem 0;
+    font-family: 'Courier New', monospace;
+    font-size: 1.2rem;
+    text-align: center;
+    letter-spacing: 0.03em;
+  }
+
+  .highlight-box {
+    background: rgba(255,62,165,0.1);
+    border: 1px solid rgba(255,62,165,0.4);
+    border-radius: 10px;
+    padding: 0.8rem 1.1rem;
+    margin: 0.8rem 0;
+    font-size: 0.95rem;
+    line-height: 1.6;
+  }
+  .highlight-box.cyan {
+    background: rgba(0,229,255,0.07);
+    border-color: rgba(0,229,255,0.35);
+  }
+  .highlight-box.green {
+    background: rgba(57,255,154,0.07);
+    border-color: rgba(57,255,154,0.35);
+  }
+  .highlight-box.yellow {
+    background: rgba(255,224,102,0.07);
+    border-color: rgba(255,224,102,0.35);
+  }
+
+  em { color: var(--cyan); font-style: normal; font-weight: 600; }
+  strong { color: var(--pink); }
+
+  /* Answer accumulator visual */
+  .acc-visual {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin: 0.8rem 0;
+    padding: 0.7rem 1rem;
+    background: var(--surface2);
+    border-radius: 10px;
+    font-family: 'Courier New', monospace;
+    font-size: 1.1rem;
+  }
+  .acc-term {
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    font-weight: 700;
+  }
+  .acc-term.done  { background: rgba(255,62,165,0.2); color: var(--pink); }
+  .acc-term.new   { background: rgba(0,229,255,0.2);  color: var(--cyan); animation: popIn 0.4s ease; }
+  .acc-term.blank { background: rgba(255,255,255,0.05); color: var(--muted); font-style: italic; }
+  .acc-plus { color: var(--muted); }
+
+  /* Buttons */
+  .btn-row {
+    width: 100%;
+    max-width: 720px;
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 0.5rem;
+  }
+  button {
+    padding: 0.75rem 2rem;
+    border-radius: 99px;
+    border: none;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s;
+    letter-spacing: 0.03em;
+  }
+  .btn-next {
+    background: linear-gradient(135deg, var(--pink), var(--purple));
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(255,62,165,0.35);
+  }
+  .btn-next:hover { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(255,62,165,0.5); }
+  .btn-next:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .btn-reset {
+    background: var(--surface2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .btn-reset:hover { color: var(--text); border-color: var(--muted); }
+
+  /* Final answer */
+  .final-card {
+    width: 100%;
+    max-width: 720px;
+    background: linear-gradient(135deg, rgba(0,229,255,0.08), rgba(255,62,165,0.08));
+    border: 1px solid rgba(0,229,255,0.3);
+    border-radius: 16px;
+    padding: 1.5rem;
+    text-align: center;
+    animation: slideUp 0.4s ease;
+    margin-bottom: 1.5rem;
+  }
+  .final-card h2 { color: var(--cyan); margin-bottom: 1rem; }
+  .roots { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-top: 1rem; }
+  .root-chip {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.5rem 1.2rem;
+    font-family: 'Courier New', monospace;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--yellow);
+  }
+
+  /* Tooltip */
+  .tooltip-wrap { position: relative; display: inline-block; }
+  .tooltip-wrap .tip {
+    display: none;
+    position: absolute;
+    bottom: 130%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #2a2a50;
+    color: var(--text);
+    padding: 0.5rem 0.8rem;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    width: 200px;
+    text-align: center;
+    z-index: 10;
+    border: 1px solid var(--border);
+  }
+  .tooltip-wrap:hover .tip { display: block; }
+  .info-icon {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 1.1rem; height: 1.1rem;
+    background: var(--border);
+    border-radius: 50%;
+    font-size: 0.7rem;
+    cursor: help;
+    vertical-align: middle;
+    margin-left: 0.3rem;
+  }
+
+  /* Completed steps */
+  .step-card.done .step-header { opacity: 0.65; }
+  .step-card.done { border-color: rgba(57,255,154,0.25); }
+  .step-card.done .step-num {
+    background: linear-gradient(135deg, var(--green), #00b060);
+  }
+  .step-card.done .step-num::after { content: '✓'; }
+</style>
+</head>
+<body>
+
+<h1>📐 Polynomdivision</h1>
+<p class="subtitle">Löser <strong style="color:var(--cyan)">x³ − 3x² + 4x − 12</strong> dividerat med <strong style="color:var(--pink)">x − 3</strong></p>
+
+<!-- Progress -->
+<div class="progress-wrap">
+  <div class="progress-label">
+    <span id="progress-text">Steg 0 av 6</span>
+    <span id="progress-pct">0%</span>
+  </div>
+  <div class="progress-bar-bg">
+    <div class="progress-bar-fill" id="progress-fill" style="width:0%"></div>
+  </div>
+</div>
+
+<!-- Quotient tracker -->
+<div class="quotient-tracker">
+  <span class="qt-label">Ditt svar byggs upp:</span>
+  <div class="qt-terms" id="qt-terms">
+    <span class="qt-placeholder">…börjar tomt</span>
+  </div>
+</div>
+
+<!-- Live division layout -->
+<div class="division-display" id="division-display">
+  <!-- injected by JS -->
+</div>
+
+<!-- Steps container -->
+<div id="steps-container"></div>
+
+<!-- Buttons -->
+<div class="btn-row">
+  <button class="btn-next" id="btn-next" onclick="nextStep()">▶ Nästa steg</button>
+  <button class="btn-reset" onclick="reset()">↺ Börja om</button>
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────
+let currentStep = 0;
+const TOTAL_STEPS = 6;
+
+// ─── Steps definition ─────────────────────────────────────
+const steps = [
+  // Step 1
+  {
+    title: "Dela den högsta termen",
+    color: "pink",
+    activeRow: 0,
+    quotientTerms: ["x²"],
+    body: () => `
+      <p>Vi har <em>x³</em> som den högsta termen i täljaren, och <em>x</em> som den högsta termen i nämnaren.</p>
+      <p>Vi frågar oss: <strong>vad ska vi multiplicera x med för att få x³?</strong></p>
+      <div class="math-block">
+        <span class="term-x3">x³</span> <span class="op">÷</span> <span class="term-x1">x</span> <span class="op">=</span> <span class="term-new">x²</span>
+      </div>
+      <div class="highlight-box">
+        ✏️ <strong>x²</strong> är den <em>första termen i vårt svar</em> (kvoten).
+      </div>
+      ${buildAccumulator(["x²"], [])}
+      <p>Termen <strong>x²</strong> skrivs upp som det pågående svaret.</p>
+    `
+  },
+  // Step 2
+  {
+    title: "Multiplicera tillbaka",
+    color: "cyan",
+    activeRow: 1,
+    quotientTerms: ["x²"],
+    body: () => `
+      <p>Nu multiplicerar vi <strong>x²</strong> (den term vi precis hittade) med hela nämnaren <em>(x − 3)</em>:</p>
+      <div class="math-block">
+        <span class="term-new">x²</span> <span class="op">·</span> <span class="op">(x − 3)</span> <span class="op">=</span>
+        <span class="term-x3">x³</span> <span class="op">−</span> <span class="term-x2">3x²</span>
+      </div>
+      <p>Det här är vad vi ska <em>subtrahera</em> från täljaren i nästa steg.</p>
+    `
+  },
+  // Step 3
+  {
+    title: "Subtrahera — hitta resten",
+    color: "yellow",
+    activeRow: 2,
+    quotientTerms: ["x²"],
+    body: () => `
+      <p>Vi drar bort resultatet från steg 2 ur det ursprungliga polynomet:</p>
+      <div class="math-block">
+        (<span class="term-x3">x³</span> <span class="op">−</span> <span class="term-x2">3x²</span> <span class="op">+</span> <span class="term-x1">4x</span> <span class="op">−</span> <span class="term-c">12</span>)
+        <span class="op">−</span>
+        (<span class="term-x3">x³</span> <span class="op">−</span> <span class="term-x2">3x²</span>)
+        <span class="op">=</span>
+        <span class="term-new">4x − 12</span>
+      </div>
+      <div class="highlight-box yellow">
+        🗑️ Termerna <strong>x³</strong> och <strong>3x²</strong> tar ut varandra helt! Kvar blir bara <em>4x − 12</em>.
+      </div>
+      <p>Nu upprepar vi proceduren med det som är kvar: <em>4x − 12</em>.</p>
+    `
+  },
+  // Step 4 ← THE IMPORTANT ONE
+  {
+    title: "Dela igen — nu med resten",
+    color: "cyan",
+    activeRow: 3,
+    quotientTerms: ["x²", "+ 4"],
+    isKeyStep: true,
+    body: () => `
+      <p>Vi tittar nu på den högsta termen i resten: <em>4x</em>. Vi delar med <em>x</em> igen:</p>
+      <div class="math-block">
+        <span class="term-x1">4x</span> <span class="op">÷</span> <span class="term-x1">x</span> <span class="op">=</span> <span class="term-new">4</span>
+      </div>
+      <div class="highlight-box" style="background:rgba(255,224,102,0.1);border-color:rgba(255,224,102,0.4)">
+        🔑 <strong>Varför är svaret nu x² + 4?</strong><br><br>
+        Tänk på det som att du <em>adderar termer till ditt svar en i taget</em>.
+        I steg 1 hittade vi <strong>x²</strong>. Nu i steg 4 hittade vi <strong>+4</strong>.
+        De adderas ihop till ett växande svar:
+      </div>
+      ${buildAccumulator(["x²"], ["+ 4"])}
+      <div class="highlight-box green">
+        💡 <strong>Analogin:</strong> Det är precis som vanlig division —
+        om du räknar ut 156 ÷ 12 och det första delvaret är "1 hundratal" (100),
+        så fortsätter du och hittar "3" → svaret är nu 13.
+        På samma sätt: vi hittade x² först, nu adderas +4, så svaret är <em>x² + 4</em>.
+      </div>
+    `
+  },
+  // Step 5
+  {
+    title: "Multiplicera tillbaka (igen)",
+    color: "pink",
+    activeRow: 4,
+    quotientTerms: ["x²", "+ 4"],
+    body: () => `
+      <p>Vi multiplicerar vår nya term <strong>4</strong> med nämnaren <em>(x − 3)</em>:</p>
+      <div class="math-block">
+        <span class="term-new">4</span> <span class="op">·</span> <span class="op">(x − 3)</span>
+        <span class="op">=</span>
+        <span class="term-x1">4x</span> <span class="op">−</span> <span class="term-c">12</span>
+      </div>
+      <p>Det här ska vi subtrahera från resten vi hade kvar.</p>
+    `
+  },
+  // Step 6
+  {
+    title: "Sista subtraktion — rest = 0",
+    color: "green",
+    activeRow: 5,
+    quotientTerms: ["x²", "+ 4"],
+    isFinal: true,
+    body: () => `
+      <p>Vi subtraherar igen:</p>
+      <div class="math-block">
+        (<span class="term-x1">4x</span> <span class="op">−</span> <span class="term-c">12</span>)
+        <span class="op">−</span>
+        (<span class="term-x1">4x</span> <span class="op">−</span> <span class="term-c">12</span>)
+        <span class="op">=</span>
+        <span class="term-new">0</span>
+      </div>
+      <div class="highlight-box green">
+        ✅ Resten är <strong>0</strong>! Det bekräftar att x = 3 verkligen är en rot och att divisionen gick jämnt upp.
+      </div>
+      <p>Svaret på divisionen (kvoten) är <em>x² + 4</em>, och vi kan nu skriva:</p>
+      <div class="math-block">
+        x³ − 3x² + 4x − 12 <span class="op">=</span>
+        <span class="term-new">(x − 3)(x² + 4)</span>
+      </div>
+    `
+  }
+];
+
+// ─── Quotient accumulator visual ──────────────────────────
+function buildAccumulator(done, newTerms) {
+  let html = '<div class="acc-visual">Svar: ';
+  if (done.length === 0 && newTerms.length === 0) {
+    html += '<span class="acc-term blank">…tomt</span>';
+  } else {
+    done.forEach((t, i) => {
+      if (i > 0) html += '<span class="acc-plus"> </span>';
+      html += `<span class="acc-term done">${t}</span>`;
+    });
+    newTerms.forEach(t => {
+      html += ` <span class="acc-term new">${t}</span>`;
+    });
+  }
+  html += '</div>';
+  return html;
+}
+
+// ─── Division display rows ─────────────────────────────────
+const divRows = [
+  // 0: The original problem
+  {
+    html: `<span class="term-x3">x³</span><span class="op"> − </span><span class="term-x2">3x²</span><span class="op"> + </span><span class="term-x1">4x</span><span class="op"> − </span><span class="term-c">12</span><span class="op"> &nbsp;÷&nbsp; (x − 3)</span>`,
+    label: "Täljaren"
+  },
+  // 1: multiply x²*(x-3)
+  {
+    html: `<span class="op"> − ( </span><span class="term-x3">x³</span><span class="op"> − </span><span class="term-x2">3x²</span><span class="op"> )</span>`,
+    label: "x² · (x−3)"
+  },
+  // 2: remainder 4x−12
+  {
+    html: `<span class="term-x1">4x</span><span class="op"> − </span><span class="term-c">12</span>`,
+    label: "Rest efter steg 3"
+  },
+  // 3: divide 4x/x = 4
+  {
+    html: `<span class="op"> − ( </span><span class="term-x1">4x</span><span class="op"> − </span><span class="term-c">12</span><span class="op"> )</span>`,
+    label: "4 · (x−3)"
+  },
+  // 4: multiply 4*(x-3)
+  {
+    html: `<span class="term-new">0</span>`,
+    label: "Rest = 0 ✓"
+  }
+];
+
+// ─── Render division display ───────────────────────────────
+function renderDivision(activeRow) {
+  const el = document.getElementById('division-display');
+  let html = '';
+  const showUpTo = Math.min(activeRow + 1, divRows.length);
+
+  // Header: show quotient
+  html += `<div class="division-row" style="color:var(--muted);font-size:0.8rem;margin-bottom:0.5rem">
+    Kvot: &nbsp;<span style="color:var(--pink);font-weight:700">${getQuotientStr(activeRow)}</span>
+  </div>`;
+  html += '<hr class="division-sep">';
+
+  for (let i = 0; i < showUpTo; i++) {
+    const isActive = (i === activeRow);
+    const cls = isActive ? 'division-row active-row highlight' : 'division-row dim';
+    html += `<div class="${cls}">
+      <span style="font-size:0.75rem;color:var(--muted);min-width:140px">${divRows[i].label}</span>
+      ${divRows[i].html}
+    </div>`;
+    if (i === 0 && showUpTo > 1) html += '<hr class="division-sep">';
+    if (i === 2 && showUpTo > 3) html += '<hr class="division-sep">';
+  }
+  el.innerHTML = html;
+}
+
+function getQuotientStr(activeRow) {
+  if (activeRow < 0) return '…';
+  if (activeRow < 3) return 'x²';
+  return 'x² + 4';
+}
+
+// ─── Render quotient tracker ───────────────────────────────
+function renderQuotient(step) {
+  const el = document.getElementById('qt-terms');
+  if (step === null || step < 0) {
+    el.innerHTML = '<span class="qt-placeholder">…börjar tomt</span>';
+    return;
+  }
+  const terms = steps[step].quotientTerms;
+  if (!terms || terms.length === 0) {
+    el.innerHTML = '<span class="qt-placeholder">…börjar tomt</span>';
+    return;
+  }
+  let html = '';
+  terms.forEach((t, i) => {
+    const isNew = (step >= 3 && i === 1);
+    html += `<span class="qt-term"><span class="chip${isNew ? '" style="background:var(--cyan);color:#000' : ''}">${t}</span></span>`;
+  });
+  el.innerHTML = html;
+}
+
+// ─── Render a step card ────────────────────────────────────
+function renderStepCard(stepIdx, isDone) {
+  const s = steps[stepIdx];
+  const colors = { pink: 'var(--pink)', cyan: 'var(--cyan)', yellow: 'var(--yellow)', green: 'var(--green)' };
+  const col = colors[s.color] || 'var(--pink)';
+  const doneClass = isDone ? ' done' : '';
+  const keyBadge = s.isKeyStep ? `<span style="background:rgba(255,224,102,0.15);color:var(--yellow);border:1px solid rgba(255,224,102,0.4);border-radius:99px;padding:0.15rem 0.6rem;font-size:0.75rem;margin-left:0.5rem">⭐ Nyckelsteg</span>` : '';
+  return `
+    <div class="step-card${doneClass}" id="step-card-${stepIdx}">
+      <div class="step-header">
+        <div class="step-num" style="background:linear-gradient(135deg,${col},${col}99)">${isDone ? '' : stepIdx+1}</div>
+        <span class="step-title">${s.title}</span>${keyBadge}
+      </div>
+      <div class="step-body">${s.body()}</div>
+    </div>
+  `;
+}
+
+// ─── Progress update ───────────────────────────────────────
+function updateProgress(step) {
+  const pct = Math.round((step / TOTAL_STEPS) * 100);
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-text').textContent = `Steg ${step} av ${TOTAL_STEPS}`;
+  document.getElementById('progress-pct').textContent = pct + '%';
+}
+
+// ─── Next step ─────────────────────────────────────────────
+function nextStep() {
+  if (currentStep >= TOTAL_STEPS) return;
+
+  const container = document.getElementById('steps-container');
+
+  // Mark previous step done
+  if (currentStep > 0) {
+    const prev = document.getElementById(`step-card-${currentStep-1}`);
+    if (prev) {
+      prev.classList.add('done');
+      const num = prev.querySelector('.step-num');
+      if (num) num.textContent = '✓';
+    }
+  }
+
+  const s = steps[currentStep];
+
+  // Add new step card
+  const wrapper = document.createElement('div');
+  wrapper.innerHTML = renderStepCard(currentStep, false);
+  container.appendChild(wrapper.firstElementChild);
+
+  // Update division display
+  renderDivision(s.activeRow - 1);
+
+  // Update quotient tracker
+  renderQuotient(currentStep);
+
+  // Update progress
+  currentStep++;
+  updateProgress(currentStep);
+
+  // Show final answer
+  if (currentStep === TOTAL_STEPS) {
+    showFinalAnswer();
+    document.getElementById('btn-next').disabled = true;
+  }
+
+  // Scroll to new card
+  setTimeout(() => {
+    container.lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, 100);
+}
+
+// ─── Final answer ─────────────────────────────────────────
+function showFinalAnswer() {
+  const container = document.getElementById('steps-container');
+  const final = document.createElement('div');
+  final.className = 'final-card';
+  final.innerHTML = `
+    <h2>🎉 Polynomdivisionen är klar!</h2>
+    <p style="color:var(--muted);margin-bottom:0.5rem">Vi har faktoriserat polynomet:</p>
+    <div class="math-block" style="font-size:1.3rem">
+      x³ − 3x² + 4x − 12 = <span class="term-new">(x − 3)(x² + 4)</span>
+    </div>
+    <p style="color:var(--muted);margin: 0.8rem 0 0.4rem">De tre rötterna till ekvationen är:</p>
+    <div class="roots">
+      <div class="root-chip">x₁ = 3</div>
+      <div class="root-chip">x₂ = 2i</div>
+      <div class="root-chip">x₃ = −2i</div>
+    </div>
+    <p style="color:var(--muted);font-size:0.85rem;margin-top:1rem">
+      x₂ och x₃ kommer från x² + 4 = 0 → x² = −4 → x = ±√−4 = ±2i
+    </p>
+  `;
+  container.appendChild(final);
+  setTimeout(() => final.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 100);
+}
+
+// ─── Reset ─────────────────────────────────────────────────
+function reset() {
+  currentStep = 0;
+  document.getElementById('steps-container').innerHTML = '';
+  document.getElementById('btn-next').disabled = false;
+  renderDivision(-1);
+  renderQuotient(null);
+  updateProgress(0);
+}
+
+// ─── Init ──────────────────────────────────────────────────
+renderDivision(-1);
+renderQuotient(null);
+updateProgress(0);
+</script>
+</body>
+</html>
